@@ -383,6 +383,35 @@ class TerminatingWorker : public AsyncProgressWorker<ProgressData> {
   FunctionReference _progress;
 };
 
+// A worker that calls SuppressDestruct(), so it outlives the finalization of
+// its internal ThreadSafeFunction. The environment is then torn down while the
+// worker object is still alive. Teardown must not touch the already-finalized
+// ThreadSafeFunction.
+class SuppressDestructWorker : public AsyncProgressWorker<ProgressData> {
+ public:
+  static void DoWork(const CallbackInfo& info) {
+    Function cb = info[0].As<Function>();
+
+    // Intentionally never deleted: the worker must still be alive when the
+    // environment is torn down.
+    SuppressDestructWorker* worker = new SuppressDestructWorker(cb);
+    worker->SuppressDestruct();
+    worker->Queue();
+  }
+
+ protected:
+  void Execute(const ExecutionProgress& progress) override {
+    ProgressData data{1};
+    progress.Send(&data, 1);
+  }
+
+  void OnProgress(const ProgressData* /* data */, size_t /* count */) override {
+  }
+
+ private:
+  explicit SuppressDestructWorker(Function cb) : AsyncProgressWorker(cb) {}
+};
+
 void ResetPromises(const CallbackInfo&) {
   promise_for_worker_thread_ = std::promise<void>();
   promise_for_parent_thread_ = std::promise<void>();
@@ -415,6 +444,8 @@ Object InitAsyncProgressWorker(Env env) {
   exports["waitForWorkerThread"] = Function::New(env, WaitForWorkerThread);
   exports["releaseWorkerThread"] = Function::New(env, ReleaseWorkerThread);
   exports["doTerminatingWork"] = Function::New(env, TerminatingWorker::DoWork);
+  exports["doSuppressDestructWork"] =
+      Function::New(env, SuppressDestructWorker::DoWork);
   return exports;
 }
 

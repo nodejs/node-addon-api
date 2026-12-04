@@ -41,6 +41,20 @@ if (process.argv[2] === 'runInChildProcess') {
     worker.on('exit', () => {
       process.exit(0);
     });
+  } else if (testCase === 2) {
+    // Test case 2: Worker calls SuppressDestruct() and completes normally, so
+    // its ThreadSafeFunction is finalized while the worker object stays alive.
+    // The environment is then torn down. Teardown must not use the
+    // already-finalized ThreadSafeFunction.
+    let completed = false;
+    worker.on('message', (msg) => {
+      if (msg === 'completed') completed = true;
+    });
+    worker.on('exit', (code) => {
+      assert.strictEqual(completed, true, 'worker callback was not called');
+      assert.strictEqual(code, 0);
+      process.exit(0);
+    });
   }
 } else if (process.argv[2] === 'runInWorkerThread') {
   const bindingPath = process.argv[3];
@@ -59,6 +73,11 @@ if (process.argv[2] === 'runInChildProcess') {
       () => {},
       () => {}
     );
+  } else if (testCase === 2) {
+    const { parentPort } = require('worker_threads');
+    binding.asyncprogressworker.doSuppressDestructWork(() => {
+      parentPort.postMessage('completed');
+    });
   }
 } else {
   module.exports = wrapTest();
@@ -71,7 +90,7 @@ if (process.argv[2] === 'runInChildProcess') {
   }
 
   function test (bindingPath) {
-    const numberOfTestCases = 2;
+    const numberOfTestCases = 3;
 
     for (let i = 0; i < numberOfTestCases; ++i) {
       const childProcess = require('./napi_child').spawnSync(
