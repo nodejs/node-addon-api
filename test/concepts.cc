@@ -149,8 +149,13 @@ constexpr bool CanAddFinalizer =
 static_assert(CanCreateFunction<LvalueOnlyCallback>);
 static_assert(!CanCreateFunction<RvalueOnlyCallback>);
 static_assert(CanCreateAccessor<LvalueOnlyCallback, LvalueOnlySetter>);
+// Clang 21 segfaults instantiating `CanCreateAccessor<RvalueOnlyCallback,
+// LvalueOnlySetter>`.
+#if !defined(__clang__) || defined(__apple_build_version__) ||                 \
+    __clang_major__ != 21
 static_assert(!CanCreateAccessor<RvalueOnlyCallback, LvalueOnlySetter>);
 static_assert(!CanCreateAccessor<LvalueOnlyCallback, RvalueOnlySetter>);
+#endif
 static_assert(CanAddFinalizer<LvalueOnlyFinalizer>);
 static_assert(!CanAddFinalizer<RvalueOnlyFinalizer>);
 
