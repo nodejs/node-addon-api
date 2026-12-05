@@ -58,6 +58,16 @@ function test (binding, context) {
       assert.ok(copyFromSpan instanceof Buffer);
       assert.ok(binding.buffer.checkBufferSpan(copyFromSpan));
 
+      const copyFromVector = binding.buffer.createBufferCopyFromVector();
+      binding.buffer.checkBuffer(copyFromVector);
+      assert.ok(copyFromVector instanceof Buffer);
+      assert.ok(binding.buffer.checkBufferSpan(copyFromVector));
+
+      const copyFromArray = binding.buffer.createBufferCopyFromArray();
+      binding.buffer.checkBuffer(copyFromArray);
+      assert.ok(copyFromArray instanceof Buffer);
+      assert.ok(binding.buffer.checkBufferSpan(copyFromArray));
+
       const newOrCopySpan = binding.buffer.createBufferNewOrCopyFromSpan();
       binding.buffer.checkBuffer(newOrCopySpan);
       assert.ok(newOrCopySpan instanceof Buffer);

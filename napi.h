@@ -24,15 +24,13 @@
 #include <utility>
 #include <vector>
 #if defined(__has_include)
-#if __has_include(<span>) && (__cplusplus >= 202002L || (defined(_MSVC_LANG) && _MSVC_LANG >= 202002L))
-#include <span>
-#endif
-#endif
-
-#if defined(__has_include)
 #if __has_include(<version>)
 #include <version>
 #endif
+#endif
+#if defined(__cpp_lib_span) && __cpp_lib_span >= 202002L
+#include <span>
+#define NAPI_HAS_CPP20_SPAN 1
 #endif
 #if defined(__cpp_lib_concepts) && __cpp_lib_concepts >= 202002L
 #include <concepts>
@@ -1367,9 +1365,9 @@ class SharedArrayBuffer : public Object {
   void* Data();
   size_t ByteLength();
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   std::span<uint8_t> Span() const;
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 };
 #endif
 
@@ -1430,7 +1428,7 @@ class ArrayBuffer : public Object {
                           ///< finalize callback
   );
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   template <typename T, size_t Extent = std::dynamic_extent>
   static ArrayBuffer New(napi_env env, std::span<T, Extent> span);
 
@@ -1444,7 +1442,7 @@ class ArrayBuffer : public Object {
                          std::span<T, Extent> span,
                          Finalizer finalizeCallback,
                          Hint* finalizeHint);
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 #endif  // NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED
 
   static void CheckCast(napi_env env, napi_value value);
@@ -1456,9 +1454,9 @@ class ArrayBuffer : public Object {
   void* Data();         ///< Gets a pointer to the data buffer.
   size_t ByteLength();  ///< Gets the length of the array buffer in bytes.
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   std::span<uint8_t> Span() const;
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
 #if NAPI_VERSION >= 7
   bool IsDetached() const;
@@ -1642,10 +1640,10 @@ class TypedArrayOf : public TypedArray {
   /// `ArrayBuffer`.
   const T* Data() const;
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   std::span<T> Span();
   std::span<const T> Span() const;
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
  private:
   T* _data;
@@ -1876,7 +1874,7 @@ class Buffer : public Uint8Array {
                        Finalizer finalizeCallback,
                        Hint* finalizeHint);
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   template <size_t Extent = std::dynamic_extent>
   static Buffer<T> New(napi_env env, std::span<T, Extent> span);
 
@@ -1890,7 +1888,7 @@ class Buffer : public Uint8Array {
                        std::span<T, Extent> span,
                        Finalizer finalizeCallback,
                        Hint* finalizeHint);
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 #endif  // NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED
 
   static Buffer<T> NewOrCopy(napi_env env, T* data, size_t length);
@@ -1911,7 +1909,7 @@ class Buffer : public Uint8Array {
                              Finalizer finalizeCallback,
                              Hint* finalizeHint);
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   template <size_t Extent = std::dynamic_extent>
   static Buffer<T> NewOrCopy(napi_env env, std::span<T, Extent> span);
 
@@ -1926,12 +1924,8 @@ class Buffer : public Uint8Array {
                              Finalizer finalizeCallback,
                              Hint* finalizeHint);
 
-  template <size_t Extent = std::dynamic_extent>
-  static Buffer<T> Copy(napi_env env, std::span<const T, Extent> span);
-
-  template <size_t Extent = std::dynamic_extent>
-  static Buffer<T> Copy(napi_env env, std::span<T, Extent> span);
-#endif  // defined(__cpp_lib_span)
+  static Buffer<T> Copy(napi_env env, std::span<const T> span);
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
   static Buffer<T> Copy(napi_env env, const T* data, size_t length);
 
@@ -1942,9 +1936,9 @@ class Buffer : public Uint8Array {
   size_t Length() const;
   T* Data() const;
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   std::span<T> Span() const;
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
  private:
 };

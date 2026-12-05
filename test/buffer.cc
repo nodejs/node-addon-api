@@ -1,4 +1,7 @@
 #include "buffer.h"
+#include <algorithm>
+#include <array>
+#include <vector>
 #include "napi.h"
 
 using namespace Napi;
@@ -185,6 +188,23 @@ Value CreateBufferCopyFromSpan(const CallbackInfo& info) {
   return buffer;
 }
 
+Value CreateBufferCopyFromVector(const CallbackInfo& info) {
+  std::vector<uint16_t> source(testLength);
+  InitData(source.data(), testLength);
+  Buffer<uint16_t> buffer = Buffer<uint16_t>::Copy(info.Env(), source);
+  // Overwrite the source to show the buffer owns a separate copy.
+  std::fill(source.begin(), source.end(), uint16_t{0xFFFF});
+  return buffer;
+}
+
+Value CreateBufferCopyFromArray(const CallbackInfo& info) {
+  std::array<uint16_t, testLength> source;
+  InitData(source.data(), testLength);
+  Buffer<uint16_t> buffer = Buffer<uint16_t>::Copy(info.Env(), source);
+  std::fill(source.begin(), source.end(), uint16_t{0xFFFF});
+  return buffer;
+}
+
 Value CreateBufferNewOrCopyFromSpan(const CallbackInfo& info) {
   std::span<uint16_t> span(testData, testLength);
   Buffer<uint16_t> buffer = Buffer<uint16_t>::NewOrCopy(info.Env(), span);
@@ -207,7 +227,7 @@ Value CheckBufferSpan(const CallbackInfo& info) {
   }
   return Boolean::New(info.Env(), true);
 }
-#endif  // defined(__cpp_lib_span)
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
 }  // end anonymous namespace
 
@@ -230,11 +250,15 @@ Object InitBuffer(Env env) {
   exports["checkBuffer"] = Function::New(env, CheckBuffer);
   exports["getFinalizeCount"] = Function::New(env, GetFinalizeCount);
 
-#if defined(__cpp_lib_span)
+#if defined(NAPI_HAS_CPP20_SPAN)
   exports["hasSpanSupport"] = Boolean::New(env, true);
   exports["createBufferFromSpan"] = Function::New(env, CreateBufferFromSpan);
   exports["createBufferCopyFromSpan"] =
       Function::New(env, CreateBufferCopyFromSpan);
+  exports["createBufferCopyFromVector"] =
+      Function::New(env, CreateBufferCopyFromVector);
+  exports["createBufferCopyFromArray"] =
+      Function::New(env, CreateBufferCopyFromArray);
   exports["createBufferNewOrCopyFromSpan"] =
       Function::New(env, CreateBufferNewOrCopyFromSpan);
   exports["checkBufferSpan"] = Function::New(env, CheckBufferSpan);
