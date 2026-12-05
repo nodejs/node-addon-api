@@ -5760,6 +5760,16 @@ inline void CallAsyncWorkerCallback(napi_env env,
   if (status == napi_cannot_run_js) {
     return;
   }
+#else
+  // Before Node-API 10, a terminating environment reports
+  // napi_pending_exception even though no exception is pending.
+  if (status == napi_pending_exception) {
+    bool is_exception_pending = false;
+    if (napi_is_exception_pending(env, &is_exception_pending) == napi_ok &&
+        !is_exception_pending) {
+      return;
+    }
+  }
 #endif
   NAPI_THROW_IF_FAILED_VOID(env, status);
 }
@@ -6779,25 +6789,6 @@ inline AsyncProgressWorkerBase<DataType>::AsyncProgressWorkerBase(
                                   /** context */ this,
                                   OnThreadSafeFunctionFinalize,
                                   /** finalizeData */ this);
-
-  // Register an environment cleanup hook to abort the thread-safe function and
-  // prevent event-loop hangs or running JavaScript if the environment
-  // terminates while the worker is active.
-  _cleanup_hook =
-      Env().AddCleanupHook(OnEnvironmentTeardown, static_cast<void*>(this));
-}
-
-template <typename DataType>
-inline void AsyncProgressWorkerBase<DataType>::OnEnvironmentTeardown(
-    void* arg) {
-  auto* self = static_cast<AsyncProgressWorkerBase<DataType>*>(arg);
-  if (self != nullptr) {
-    self->_teardown_called = true;
-    self->_cleanup_hook = BasicEnv::CleanupHook<void (*)(void*), void>();
-    if (self->_tsfn) {
-      self->_tsfn.Abort();
-    }
-  }
 }
 
 #if NAPI_VERSION > 4
@@ -6823,24 +6814,16 @@ inline AsyncProgressWorkerBase<DataType>::AsyncProgressWorkerBase(
                                   /** context */ this,
                                   OnThreadSafeFunctionFinalize,
                                   /** finalizeData */ this);
-
-  // Register an environment cleanup hook to abort the thread-safe function and
-  // prevent event-loop hangs or running JavaScript if the environment
-  // terminates while the worker is active.
-  _cleanup_hook =
-      env.AddCleanupHook(OnEnvironmentTeardown, static_cast<void*>(this));
 }
 #endif
 
 template <typename DataType>
 inline AsyncProgressWorkerBase<DataType>::~AsyncProgressWorkerBase() {
-  if (!_cleanup_hook.IsEmpty()) {
-    _cleanup_hook.Remove(Env());
-  }
-  // Abort pending tsfn call if it hasn't been finalized or aborted yet.
-  if (!_tsfn_finalized && !_teardown_called) {
-    _tsfn.Abort();
-  }
+  // Abort pending tsfn call.
+  // Don't send progress events after we've already completed.
+  // It's ok to call ThreadSafeFunction::Abort and ThreadSafeFunction::Release
+  // duplicated.
+  _tsfn.Abort();
 }
 
 template <typename DataType>
@@ -6864,43 +6847,26 @@ inline napi_status AsyncProgressWorkerBase<DataType>::NonBlockingCall(
 
 template <typename DataType>
 inline void AsyncProgressWorkerBase<DataType>::OnWorkComplete(
-    Napi::Env env, napi_status status) {
+    Napi::Env /* env */, napi_status status) {
   _work_completed = true;
-  _complete_status = _teardown_called ? napi_cancelled : status;
-  if (_tsfn_finalized) {
-#ifdef NODE_ADDON_API_CPP_EXCEPTIONS
-    try {
-      AsyncWorker::OnWorkComplete(env, _complete_status);
-    } catch (const Error&) {
-      if (!_suppress_destruct) {
-        Destroy();
-      }
-    }
-#else
-    AsyncWorker::OnWorkComplete(env, _complete_status);
-#endif
-  } else if (!_teardown_called) {
-    _tsfn.Release();
-  }
+  _complete_status = status;
+  _tsfn.Release();
 }
 
 template <typename DataType>
 inline void AsyncProgressWorkerBase<DataType>::OnThreadSafeFunctionFinalize(
     Napi::Env env, void* /* data */, AsyncProgressWorkerBase* context) {
-  context->_tsfn_finalized = true;
   if (context->_work_completed) {
-    napi_status status =
-        context->_teardown_called ? napi_cancelled : context->_complete_status;
 #ifdef NODE_ADDON_API_CPP_EXCEPTIONS
     try {
-      context->AsyncWorker::OnWorkComplete(env, status);
+      context->AsyncWorker::OnWorkComplete(env, context->_complete_status);
     } catch (const Error&) {
       if (!context->_suppress_destruct) {
         context->Destroy();
       }
     }
 #else
-    context->AsyncWorker::OnWorkComplete(env, status);
+    context->AsyncWorker::OnWorkComplete(env, context->_complete_status);
 #endif
   }
 }
