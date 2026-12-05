@@ -23,11 +23,14 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-
 #if defined(__has_include)
 #if __has_include(<version>)
 #include <version>
 #endif
+#endif
+#if defined(__cpp_lib_span) && __cpp_lib_span >= 202002L
+#include <span>
+#define NAPI_HAS_CPP20_SPAN 1
 #endif
 #if defined(__cpp_lib_concepts) && __cpp_lib_concepts >= 202002L
 #include <concepts>
@@ -1361,6 +1364,10 @@ class SharedArrayBuffer : public Object {
 
   void* Data();
   size_t ByteLength();
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+  std::span<uint8_t> Span() const;
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 };
 #endif
 
@@ -1420,6 +1427,22 @@ class ArrayBuffer : public Object {
       Hint* finalizeHint  ///< Hint (second parameter) to be passed to the
                           ///< finalize callback
   );
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+  template <typename T, size_t Extent = std::dynamic_extent>
+  static ArrayBuffer New(napi_env env, std::span<T, Extent> span);
+
+  template <typename T, size_t Extent, typename Finalizer>
+  static ArrayBuffer New(napi_env env,
+                         std::span<T, Extent> span,
+                         Finalizer finalizeCallback);
+
+  template <typename T, size_t Extent, typename Finalizer, typename Hint>
+  static ArrayBuffer New(napi_env env,
+                         std::span<T, Extent> span,
+                         Finalizer finalizeCallback,
+                         Hint* finalizeHint);
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 #endif  // NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED
 
   static void CheckCast(napi_env env, napi_value value);
@@ -1430,6 +1453,10 @@ class ArrayBuffer : public Object {
 
   void* Data();         ///< Gets a pointer to the data buffer.
   size_t ByteLength();  ///< Gets the length of the array buffer in bytes.
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+  std::span<uint8_t> Span() const;
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
 #if NAPI_VERSION >= 7
   bool IsDetached() const;
@@ -1612,6 +1639,11 @@ class TypedArrayOf : public TypedArray {
   /// because the typed-array may have a non-zero `ByteOffset()` into the
   /// `ArrayBuffer`.
   const T* Data() const;
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+  std::span<T> Span();
+  std::span<const T> Span() const;
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
  private:
   T* _data;
@@ -1841,6 +1873,22 @@ class Buffer : public Uint8Array {
                        size_t length,
                        Finalizer finalizeCallback,
                        Hint* finalizeHint);
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+  template <size_t Extent = std::dynamic_extent>
+  static Buffer<T> New(napi_env env, std::span<T, Extent> span);
+
+  template <size_t Extent, typename Finalizer>
+  static Buffer<T> New(napi_env env,
+                       std::span<T, Extent> span,
+                       Finalizer finalizeCallback);
+
+  template <size_t Extent, typename Finalizer, typename Hint>
+  static Buffer<T> New(napi_env env,
+                       std::span<T, Extent> span,
+                       Finalizer finalizeCallback,
+                       Hint* finalizeHint);
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 #endif  // NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED
 
   static Buffer<T> NewOrCopy(napi_env env, T* data, size_t length);
@@ -1861,6 +1909,24 @@ class Buffer : public Uint8Array {
                              Finalizer finalizeCallback,
                              Hint* finalizeHint);
 
+#if defined(NAPI_HAS_CPP20_SPAN)
+  template <size_t Extent = std::dynamic_extent>
+  static Buffer<T> NewOrCopy(napi_env env, std::span<T, Extent> span);
+
+  template <size_t Extent, typename Finalizer>
+  static Buffer<T> NewOrCopy(napi_env env,
+                             std::span<T, Extent> span,
+                             Finalizer finalizeCallback);
+
+  template <size_t Extent, typename Finalizer, typename Hint>
+  static Buffer<T> NewOrCopy(napi_env env,
+                             std::span<T, Extent> span,
+                             Finalizer finalizeCallback,
+                             Hint* finalizeHint);
+
+  static Buffer<T> Copy(napi_env env, std::span<const T> span);
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
+
   static Buffer<T> Copy(napi_env env, const T* data, size_t length);
 
   static void CheckCast(napi_env env, napi_value value);
@@ -1869,6 +1935,10 @@ class Buffer : public Uint8Array {
   Buffer(napi_env env, napi_value value);
   size_t Length() const;
   T* Data() const;
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+  std::span<T> Span() const;
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
  private:
 };
