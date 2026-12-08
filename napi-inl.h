@@ -6857,17 +6857,7 @@ template <typename DataType>
 inline void AsyncProgressWorkerBase<DataType>::OnThreadSafeFunctionFinalize(
     Napi::Env env, void* /* data */, AsyncProgressWorkerBase* context) {
   if (context->_work_completed) {
-#ifdef NODE_ADDON_API_CPP_EXCEPTIONS
-    try {
-      context->AsyncWorker::OnWorkComplete(env, context->_complete_status);
-    } catch (const Error&) {
-      if (!context->_suppress_destruct) {
-        context->Destroy();
-      }
-    }
-#else
     context->AsyncWorker::OnWorkComplete(env, context->_complete_status);
-#endif
   }
 }
 
