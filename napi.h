@@ -2863,7 +2863,7 @@ class AsyncWorker {
   ObjectReference _receiver;
   FunctionReference _callback;
   std::string _error;
-  bool _suppress_destruct = false;
+  bool _suppress_destruct;
 };
 #endif  // NAPI_HAS_THREADS
 
