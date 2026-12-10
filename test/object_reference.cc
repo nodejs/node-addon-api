@@ -17,13 +17,14 @@ ObjectReference casted_persistent;
 ObjectReference casted_reference;
 
 // Set keys can be one of:
-// C style string, std::string& utf8, and const char *
+// const char*, const std::string&, and uint32_t
 
 // Set values can be one of:
-//  Napi::Value
-//  napi_value (req static_cast)
+// Napi::Value
+// napi_value (req static_cast)
 // const char* (c style string)
-// boolean
+// const std::string& (c++ style string)
+// bool
 // double
 
 enum VAL_TYPES { JS = 0, C_STR, CPP_STR, BOOL, INT, DOUBLE, JS_CAST };
@@ -45,6 +46,27 @@ void SetWithTempString(const Napi::CallbackInfo& info) {
          "tempValue");
   assert(MaybeUnwrap(ref.Get("anotherKey")).As<Napi::String>().Utf8Value() ==
          info[0].As<Napi::String>().Utf8Value());
+}
+
+Value SetStringOverloads(const Napi::CallbackInfo& info) {
+  Env env = info.Env();
+  Napi::ObjectReference ref = Persistent(Object::New(env));
+
+  const char* cstrPtr = "ready";
+  char mutableBuf[] = "mutable";
+  std::string embeddedNullVal("a\0b", 3);
+
+  bool ok = MaybeUnwrapOr(ref.Set(std::string("cppKeyLiteral"), "1"), false);
+  ok = ok && MaybeUnwrapOr(ref.Set(std::string("cppKeyCStr"), cstrPtr), false);
+  ok = ok && MaybeUnwrapOr(
+                 ref.Set(std::string("cppKeyMutableCStr"), mutableBuf), false);
+  ok = ok && MaybeUnwrapOr(ref.Set("cKeyCppVal", embeddedNullVal), false);
+  ok = ok && MaybeUnwrapOr(ref.Set(0, std::string("zeroIndex")), false);
+  if (!ok) {
+    return Boolean::New(env, false);
+  }
+
+  return ref.Value();
 }
 
 void MoveOperatorsTest(const Napi::CallbackInfo& info) {
@@ -98,6 +120,12 @@ void SetObjectWithCStringKey(Napi::ObjectReference& obj,
       break;
     }
 
+    case CPP_STR: {
+      std::string cpp_val = val.As<Napi::String>();
+      obj.Set(c_key.c_str(), cpp_val);
+      break;
+    }
+
     case BOOL:
       obj.Set(c_key.c_str(), val.As<Napi::Boolean>().Value());
       break;
@@ -121,6 +149,12 @@ void SetObjectWithCppStringKey(Napi::ObjectReference& obj,
     case JS_CAST:
       obj.Set(c_key, static_cast<napi_value>(val));
       break;
+
+    case C_STR: {
+      std::string c_val = val.As<Napi::String>();
+      obj.Set(c_key, c_val.c_str());
+      break;
+    }
 
     case CPP_STR: {
       std::string c_val = val.As<Napi::String>();
@@ -432,6 +466,7 @@ Object InitObjectReference(Env env) {
   exports["refObjects"] = Function::New(env, RefObjects);
   exports["moveOpTest"] = Function::New(env, MoveOperatorsTest);
   exports["setWithTempString"] = Function::New(env, SetWithTempString);
+  exports["setStringOverloads"] = Function::New(env, SetStringOverloads);
 
   return exports;
 }

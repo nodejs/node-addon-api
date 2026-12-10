@@ -81,7 +81,7 @@ Returns the newly created reference.
 
 ### Set
 ```cpp
-bool Napi::ObjectReference::Set(___ key, ___ value);
+bool Napi::ObjectReference::Set(___ key, ___ value) const;
 ```
 
 * `[in] key`: The name for the property being assigned.
@@ -90,13 +90,14 @@ bool Napi::ObjectReference::Set(___ key, ___ value);
 
 The `key` can be any of the following types:
 - `const char*`
-- `const std::string`
+- `const std::string&`
 - `uint32_t`
 
 The `value` can be any of the following types:
 - `napi_value`
 - `Napi::Value`
 - `const char*`
+- `const std::string&`
 - `bool`
 - `double`
 

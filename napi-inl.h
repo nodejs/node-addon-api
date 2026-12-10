@@ -3957,6 +3957,12 @@ inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
   return Value().Set(utf8name, value);
 }
 
+inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
+                                               const char* utf8value) const {
+  HandleScope scope(_env);
+  return Value().Set(utf8name, utf8value);
+}
+
 inline MaybeOrValue<bool> ObjectReference::Set(
     const std::string& utf8name, const std::string& utf8value) const {
   HandleScope scope(_env);

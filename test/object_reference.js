@@ -29,11 +29,13 @@ const enumType = {
 const configObjects = [
   { keyType: enumType.C_STR, valType: enumType.JS, key: 'hello', val: 'worlds' },
   { keyType: enumType.C_STR, valType: enumType.C_STR, key: 'hello', val: 'worldd' },
+  { keyType: enumType.C_STR, valType: enumType.CPP_STR, key: 'hello', val: 'world_cpp' },
   { keyType: enumType.C_STR, valType: enumType.BOOL, key: 'hello', val: false },
   { keyType: enumType.C_STR, valType: enumType.DOUBLE, key: 'hello', val: 3.56 },
   { keyType: enumType.C_STR, valType: enumType.JS_CAST, key: 'hello_cast', val: 'world' },
   { keyType: enumType.CPP_STR, valType: enumType.JS, key: 'hello_cpp', val: 'world_js' },
   { keyType: enumType.CPP_STR, valType: enumType.JS_CAST, key: 'hello_cpp', val: 'world_js_cast' },
+  { keyType: enumType.CPP_STR, valType: enumType.C_STR, key: 'hello_cpp', val: 'world_c_str' },
   { keyType: enumType.CPP_STR, valType: enumType.CPP_STR, key: 'hello_cpp', val: 'world_cpp_str' },
   { keyType: enumType.CPP_STR, valType: enumType.BOOL, key: 'hello_cpp', val: true },
   { keyType: enumType.CPP_STR, valType: enumType.DOUBLE, key: 'hello_cpp', val: 3.58 },
@@ -48,6 +50,15 @@ const configObjects = [
 function test (binding) {
   binding.objectreference.moveOpTest();
   binding.objectreference.setWithTempString('testValue');
+
+  const overloadObj = binding.objectreference.setStringOverloads();
+  assert.strictEqual(typeof overloadObj, 'object');
+  assert.strictEqual(overloadObj.cppKeyLiteral, '1');
+  assert.strictEqual(overloadObj.cppKeyCStr, 'ready');
+  assert.strictEqual(overloadObj.cppKeyMutableCStr, 'mutable');
+  assert.strictEqual(overloadObj.cKeyCppVal, 'a\0b');
+  assert.strictEqual(overloadObj.cKeyCppVal.length, 3);
+  assert.strictEqual(overloadObj[0], 'zeroIndex');
 
   function testCastedEqual (testToCompare) {
     const compareTest = ['hello', 'world', '!'];
@@ -114,8 +125,8 @@ function test (binding) {
         const assertObject = {
           [configObject.key]: configObject.val
         };
-        assert.deepEqual(assertObject, test);
-        assert.equal(configObject.val, test2);
+        assert.deepStrictEqual(test, assertObject);
+        assert.strictEqual(test2, configObject.val);
       }
     }, () => {
       const configObjA = { keyType: enumType.INT, valType: enumType.JS, key: 0, val: 'hello' };
@@ -159,8 +170,8 @@ function test (binding) {
           [configObject.key]: configObject.val
         };
 
-        assert.deepEqual(assertObject, test);
-        assert.equal(configObject.val, test2);
+        assert.deepStrictEqual(test, assertObject);
+        assert.strictEqual(test2, configObject.val);
       }
     },
     () => {
@@ -220,8 +231,8 @@ function test (binding) {
         const assertObject = {
           [configObject.key]: configObject.val
         };
-        assert.deepEqual(assertObject, test);
-        assert.equal(configObject.val, test2);
+        assert.deepStrictEqual(test, assertObject);
+        assert.strictEqual(test2, configObject.val);
       }
     },
     () => {
