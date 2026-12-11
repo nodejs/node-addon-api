@@ -2207,6 +2207,16 @@ inline size_t SharedArrayBuffer::ByteLength() {
   NAPI_THROW_IF_FAILED(_env, status, 0);
   return length;
 }
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+inline std::span<uint8_t> SharedArrayBuffer::Span() const {
+  void* data;
+  size_t length;
+  napi_status status = napi_get_arraybuffer_info(_env, _value, &data, &length);
+  NAPI_THROW_IF_FAILED(_env, status, std::span<uint8_t>());
+  return std::span<uint8_t>(static_cast<uint8_t*>(data), length);
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 #endif  // NODE_API_EXPERIMENTAL_HAS_SHAREDARRAYBUFFER
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2284,6 +2294,33 @@ inline ArrayBuffer ArrayBuffer::New(napi_env env,
 
   return ArrayBuffer(env, value);
 }
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+template <typename T, size_t Extent>
+inline ArrayBuffer ArrayBuffer::New(napi_env env, std::span<T, Extent> span) {
+  return ArrayBuffer::New(env, span.data(), span.size_bytes());
+}
+
+template <typename T, size_t Extent, typename Finalizer>
+inline ArrayBuffer ArrayBuffer::New(napi_env env,
+                                    std::span<T, Extent> span,
+                                    Finalizer finalizeCallback) {
+  return ArrayBuffer::New(
+      env, span.data(), span.size_bytes(), std::move(finalizeCallback));
+}
+
+template <typename T, size_t Extent, typename Finalizer, typename Hint>
+inline ArrayBuffer ArrayBuffer::New(napi_env env,
+                                    std::span<T, Extent> span,
+                                    Finalizer finalizeCallback,
+                                    Hint* finalizeHint) {
+  return ArrayBuffer::New(env,
+                          span.data(),
+                          span.size_bytes(),
+                          std::move(finalizeCallback),
+                          finalizeHint);
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 #endif  // NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED
 
 inline void ArrayBuffer::CheckCast(napi_env env, napi_value value) {
@@ -2316,6 +2353,16 @@ inline size_t ArrayBuffer::ByteLength() {
   NAPI_THROW_IF_FAILED(_env, status, 0);
   return length;
 }
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+inline std::span<uint8_t> ArrayBuffer::Span() const {
+  void* data;
+  size_t length;
+  napi_status status = napi_get_arraybuffer_info(_env, _value, &data, &length);
+  NAPI_THROW_IF_FAILED(_env, status, std::span<uint8_t>());
+  return std::span<uint8_t>(static_cast<uint8_t*>(data), length);
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
 #if NAPI_VERSION >= 7
 inline bool ArrayBuffer::IsDetached() const {
@@ -2770,6 +2817,18 @@ inline const T* TypedArrayOf<T>::Data() const {
   return _data;
 }
 
+#if defined(NAPI_HAS_CPP20_SPAN)
+template <typename T>
+inline std::span<T> TypedArrayOf<T>::Span() {
+  return std::span<T>(Data(), ElementLength());
+}
+
+template <typename T>
+inline std::span<const T> TypedArrayOf<T>::Span() const {
+  return std::span<const T>(Data(), ElementLength());
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
+
 ////////////////////////////////////////////////////////////////////////////////
 // Function class
 ////////////////////////////////////////////////////////////////////////////////
@@ -3186,6 +3245,34 @@ inline Buffer<T> Buffer<T>::New(napi_env env,
   }
   return Buffer(env, value);
 }
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+template <typename T>
+template <size_t Extent>
+inline Buffer<T> Buffer<T>::New(napi_env env, std::span<T, Extent> span) {
+  return Buffer<T>::New(env, span.data(), span.size());
+}
+
+template <typename T>
+template <size_t Extent, typename Finalizer>
+inline Buffer<T> Buffer<T>::New(napi_env env,
+                                std::span<T, Extent> span,
+                                Finalizer finalizeCallback) {
+  return Buffer<T>::New(
+      env, span.data(), span.size(), std::move(finalizeCallback));
+}
+
+template <typename T>
+template <size_t Extent, typename Finalizer, typename Hint>
+inline Buffer<T> Buffer<T>::New(napi_env env,
+                                std::span<T, Extent> span,
+                                Finalizer finalizeCallback,
+                                Hint* finalizeHint) {
+  return Buffer<T>::New(
+      env, span.data(), span.size(), std::move(finalizeCallback), finalizeHint);
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
+
 #endif  // NODE_API_NO_EXTERNAL_BUFFERS_ALLOWED
 
 template <typename T>
@@ -3286,6 +3373,38 @@ inline Buffer<T> Buffer<T>::Copy(napi_env env, const T* data, size_t length) {
   return Buffer<T>(env, value);
 }
 
+#if defined(NAPI_HAS_CPP20_SPAN)
+template <typename T>
+template <size_t Extent>
+inline Buffer<T> Buffer<T>::NewOrCopy(napi_env env, std::span<T, Extent> span) {
+  return Buffer<T>::NewOrCopy(env, span.data(), span.size());
+}
+
+template <typename T>
+template <size_t Extent, typename Finalizer>
+inline Buffer<T> Buffer<T>::NewOrCopy(napi_env env,
+                                      std::span<T, Extent> span,
+                                      Finalizer finalizeCallback) {
+  return Buffer<T>::NewOrCopy(
+      env, span.data(), span.size(), std::move(finalizeCallback));
+}
+
+template <typename T>
+template <size_t Extent, typename Finalizer, typename Hint>
+inline Buffer<T> Buffer<T>::NewOrCopy(napi_env env,
+                                      std::span<T, Extent> span,
+                                      Finalizer finalizeCallback,
+                                      Hint* finalizeHint) {
+  return Buffer<T>::NewOrCopy(
+      env, span.data(), span.size(), std::move(finalizeCallback), finalizeHint);
+}
+
+template <typename T>
+inline Buffer<T> Buffer<T>::Copy(napi_env env, std::span<const T> span) {
+  return Buffer<T>::Copy(env, span.data(), span.size());
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
+
 template <typename T>
 inline void Buffer<T>::CheckCast(napi_env env, napi_value value) {
   NAPI_CHECK(value != nullptr, "Buffer::CheckCast", "empty value");
@@ -3312,6 +3431,13 @@ template <typename T>
 inline T* Buffer<T>::Data() const {
   return reinterpret_cast<T*>(const_cast<uint8_t*>(Uint8Array::Data()));
 }
+
+#if defined(NAPI_HAS_CPP20_SPAN)
+template <typename T>
+inline std::span<T> Buffer<T>::Span() const {
+  return std::span<T>(Data(), Length());
+}
+#endif  // defined(NAPI_HAS_CPP20_SPAN)
 
 ////////////////////////////////////////////////////////////////////////////////
 // Error class
