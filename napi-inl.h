@@ -5772,16 +5772,50 @@ inline void AsyncWorker::SuppressDestruct() {
   _suppress_destruct = true;
 }
 
+namespace details {
+inline void CallAsyncWorkerCallback(napi_env env,
+                                    napi_value recv,
+                                    napi_value func,
+                                    size_t argc,
+                                    const napi_value* argv) {
+  napi_value result;
+  napi_status status = napi_call_function(env, recv, func, argc, argv, &result);
+#if (NAPI_VERSION >= 10)
+  if (status == napi_cannot_run_js) {
+    return;
+  }
+#else
+  // Before Node-API 10, a terminating environment reports
+  // napi_pending_exception even though no exception is pending.
+  if (status == napi_pending_exception) {
+    bool is_exception_pending = false;
+    if (napi_is_exception_pending(env, &is_exception_pending) == napi_ok &&
+        !is_exception_pending) {
+      return;
+    }
+  }
+#endif
+  NAPI_THROW_IF_FAILED_VOID(env, status);
+}
+}  // namespace details
+
 inline void AsyncWorker::OnOK() {
   if (!_callback.IsEmpty()) {
-    _callback.Call(_receiver.Value(), GetResult(_callback.Env()));
+    napi_env env = _callback.Env();
+    HandleScope scope(env);
+    std::vector<napi_value> args = GetResult(env);
+    details::CallAsyncWorkerCallback(
+        env, _receiver.Value(), _callback.Value(), args.size(), args.data());
   }
 }
 
 inline void AsyncWorker::OnError(const Error& e) {
-  if (!_callback.IsEmpty()) {
-    _callback.Call(_receiver.Value(),
-                   std::initializer_list<napi_value>{e.Value()});
+  if (!_callback.IsEmpty() && !e.IsEmpty()) {
+    napi_env env = _callback.Env();
+    HandleScope scope(env);
+    napi_value arg = e.Value();
+    details::CallAsyncWorkerCallback(
+        env, _receiver.Value(), _callback.Value(), 1, &arg);
   }
 }
 
@@ -5829,7 +5863,16 @@ inline void AsyncWorker::OnWorkComplete(Napi::Env env, napi_status status) {
       if (_error.size() == 0) {
         OnOK();
       } else {
-        OnError(Error::New(_env, _error));
+        Error err;
+        napi_value str;
+        if (napi_create_string_utf8(_env, _error.data(), _error.size(), &str) ==
+            napi_ok) {
+          napi_value error;
+          if (napi_create_error(_env, nullptr, str, &error) == napi_ok) {
+            err = Error(_env, error);
+          }
+        }
+        OnError(err);
       }
       return nullptr;
     });
@@ -7085,7 +7128,10 @@ inline void AsyncProgressQueueWorker<T>::SendProgress_(const T* data,
   std::copy(data, data + count, new_data);
 
   auto pair = new std::pair<T*, size_t>(new_data, count);
-  this->NonBlockingCall(pair);
+  if (this->NonBlockingCall(pair) != napi_ok) {
+    delete[] new_data;
+    delete pair;
+  }
 }
 
 template <class T>
