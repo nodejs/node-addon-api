@@ -1943,27 +1943,15 @@ class ObjectReference : public Reference<Object> {
 
   MaybeOrValue<Napi::Value> Get(const char* utf8name) const;
   MaybeOrValue<Napi::Value> Get(const std::string& utf8name) const;
-  MaybeOrValue<bool> Set(const char* utf8name, napi_value value) const;
-  MaybeOrValue<bool> Set(const char* utf8name, Napi::Value value) const;
-  MaybeOrValue<bool> Set(const char* utf8name, const char* utf8value) const;
-  MaybeOrValue<bool> Set(const char* utf8name, bool boolValue) const;
-  MaybeOrValue<bool> Set(const char* utf8name, double numberValue) const;
-  MaybeOrValue<bool> Set(const std::string& utf8name, napi_value value) const;
-  MaybeOrValue<bool> Set(const std::string& utf8name, Napi::Value value) const;
+  template <typename ValueType>
+  MaybeOrValue<bool> Set(const char* utf8name, const ValueType& value) const;
+  template <typename ValueType>
   MaybeOrValue<bool> Set(const std::string& utf8name,
-                         const char* utf8value) const;
-  MaybeOrValue<bool> Set(const std::string& utf8name,
-                         const std::string& utf8value) const;
-  MaybeOrValue<bool> Set(const std::string& utf8name, bool boolValue) const;
-  MaybeOrValue<bool> Set(const std::string& utf8name, double numberValue) const;
+                         const ValueType& value) const;
 
   MaybeOrValue<Napi::Value> Get(uint32_t index) const;
-  MaybeOrValue<bool> Set(uint32_t index, const napi_value value) const;
-  MaybeOrValue<bool> Set(uint32_t index, const Napi::Value value) const;
-  MaybeOrValue<bool> Set(uint32_t index, const char* utf8value) const;
-  MaybeOrValue<bool> Set(uint32_t index, const std::string& utf8value) const;
-  MaybeOrValue<bool> Set(uint32_t index, bool boolValue) const;
-  MaybeOrValue<bool> Set(uint32_t index, double numberValue) const;
+  template <typename ValueType>
+  MaybeOrValue<bool> Set(uint32_t index, const ValueType& value) const;
 
  protected:
   ObjectReference(const ObjectReference&);

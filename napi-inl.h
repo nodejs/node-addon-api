@@ -1521,6 +1521,17 @@ struct vf_utf16_string {
 };
 
 template <typename T>
+struct vf_napi_value {
+  static Value From(napi_env env, const T& value) {
+    if constexpr (std::is_convertible<const T&, napi_value>::value) {
+      return Value(env, value);
+    } else {
+      return Value(env, static_cast<Value>(value));
+    }
+  }
+};
+
+template <typename T>
 struct vf_fallback {
   static Value From(napi_env env, const T& value) { return Value(env, value); }
 };
@@ -1543,12 +1554,18 @@ struct can_make_string
 
 template <typename T>
 Value Value::From(napi_env env, const T& value) {
+  using UnqualifiedT = typename std::remove_cv<T>::type;
   using Helper = typename std::conditional<
-      std::is_integral<T>::value || std::is_floating_point<T>::value,
-      details::vf_number<T>,
-      typename std::conditional<details::can_make_string<T>::value,
-                                String,
-                                details::vf_fallback<T>>::type>::type;
+      std::is_convertible<const T&, Value>::value,
+      details::vf_napi_value<T>,
+      typename std::conditional<
+          std::is_integral<UnqualifiedT>::value ||
+              std::is_floating_point<UnqualifiedT>::value,
+          details::vf_number<UnqualifiedT>,
+          typename std::conditional<details::can_make_string<T>::value,
+                                    String,
+                                    details::vf_fallback<T>>::type>::type>::
+      type;
   return Helper::From(env, value);
 }
 
@@ -3915,70 +3932,18 @@ inline MaybeOrValue<Napi::Value> ObjectReference::Get(
 #endif
 }
 
+template <typename ValueType>
 inline MaybeOrValue<bool> ObjectReference::Set(const char* utf8name,
-                                               napi_value value) const {
+                                               const ValueType& value) const {
   HandleScope scope(_env);
   return Value().Set(utf8name, value);
 }
 
-inline MaybeOrValue<bool> ObjectReference::Set(const char* utf8name,
-                                               Napi::Value value) const {
+template <typename ValueType>
+inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
+                                               const ValueType& value) const {
   HandleScope scope(_env);
   return Value().Set(utf8name, value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const char* utf8name,
-                                               const char* utf8value) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, utf8value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const char* utf8name,
-                                               bool boolValue) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, boolValue);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const char* utf8name,
-                                               double numberValue) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, numberValue);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
-                                               napi_value value) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
-                                               Napi::Value value) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
-                                               const char* utf8value) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, utf8value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(
-    const std::string& utf8name, const std::string& utf8value) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, utf8value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
-                                               bool boolValue) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, boolValue);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(const std::string& utf8name,
-                                               double numberValue) const {
-  HandleScope scope(_env);
-  return Value().Set(utf8name, numberValue);
 }
 
 inline MaybeOrValue<Napi::Value> ObjectReference::Get(uint32_t index) const {
@@ -3997,40 +3962,11 @@ inline MaybeOrValue<Napi::Value> ObjectReference::Get(uint32_t index) const {
 #endif
 }
 
+template <typename ValueType>
 inline MaybeOrValue<bool> ObjectReference::Set(uint32_t index,
-                                               napi_value value) const {
+                                               const ValueType& value) const {
   HandleScope scope(_env);
   return Value().Set(index, value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(uint32_t index,
-                                               Napi::Value value) const {
-  HandleScope scope(_env);
-  return Value().Set(index, value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(uint32_t index,
-                                               const char* utf8value) const {
-  HandleScope scope(_env);
-  return Value().Set(index, utf8value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(
-    uint32_t index, const std::string& utf8value) const {
-  HandleScope scope(_env);
-  return Value().Set(index, utf8value);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(uint32_t index,
-                                               bool boolValue) const {
-  HandleScope scope(_env);
-  return Value().Set(index, boolValue);
-}
-
-inline MaybeOrValue<bool> ObjectReference::Set(uint32_t index,
-                                               double numberValue) const {
-  HandleScope scope(_env);
-  return Value().Set(index, numberValue);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -31,6 +31,7 @@ const configObjects = [
   { keyType: enumType.C_STR, valType: enumType.C_STR, key: 'hello', val: 'worldd' },
   { keyType: enumType.C_STR, valType: enumType.CPP_STR, key: 'hello', val: 'world_cpp' },
   { keyType: enumType.C_STR, valType: enumType.BOOL, key: 'hello', val: false },
+  { keyType: enumType.C_STR, valType: enumType.INT, key: 'hello', val: -42 },
   { keyType: enumType.C_STR, valType: enumType.DOUBLE, key: 'hello', val: 3.56 },
   { keyType: enumType.C_STR, valType: enumType.JS_CAST, key: 'hello_cast', val: 'world' },
   { keyType: enumType.CPP_STR, valType: enumType.JS, key: 'hello_cpp', val: 'world_js' },
@@ -38,12 +39,14 @@ const configObjects = [
   { keyType: enumType.CPP_STR, valType: enumType.C_STR, key: 'hello_cpp', val: 'world_c_str' },
   { keyType: enumType.CPP_STR, valType: enumType.CPP_STR, key: 'hello_cpp', val: 'world_cpp_str' },
   { keyType: enumType.CPP_STR, valType: enumType.BOOL, key: 'hello_cpp', val: true },
+  { keyType: enumType.CPP_STR, valType: enumType.INT, key: 'hello_cpp', val: -42 },
   { keyType: enumType.CPP_STR, valType: enumType.DOUBLE, key: 'hello_cpp', val: 3.58 },
   { keyType: enumType.INT, valType: enumType.JS, key: 1, val: 'hello world' },
   { keyType: enumType.INT, valType: enumType.JS_CAST, key: 2, val: 'hello world' },
   { keyType: enumType.INT, valType: enumType.C_STR, key: 3, val: 'hello world' },
   { keyType: enumType.INT, valType: enumType.CPP_STR, key: 8, val: 'hello world' },
   { keyType: enumType.INT, valType: enumType.BOOL, key: 3, val: false },
+  { keyType: enumType.INT, valType: enumType.INT, key: 5, val: -42 },
   { keyType: enumType.INT, valType: enumType.DOUBLE, key: 4, val: 3.14159 }
 ];
 
@@ -51,14 +54,52 @@ function test (binding) {
   binding.objectreference.moveOpTest();
   binding.objectreference.setWithTempString('testValue');
 
-  const overloadObj = binding.objectreference.setStringOverloads();
+  const loneSurrogate = '\uD800';
+  const markerObj = { tag: 'same-ref' };
+  const overloadObj = binding.objectreference.setStringOverloads(loneSurrogate, markerObj);
   assert.strictEqual(typeof overloadObj, 'object');
   assert.strictEqual(overloadObj.cppKeyLiteral, '1');
   assert.strictEqual(overloadObj.cppKeyCStr, 'ready');
   assert.strictEqual(overloadObj.cppKeyMutableCStr, 'mutable');
   assert.strictEqual(overloadObj.cKeyCppVal, 'a\0b');
   assert.strictEqual(overloadObj.cKeyCppVal.length, 3);
+  assert.strictEqual(overloadObj.u16Literal, 'wide');
+  assert.strictEqual(overloadObj.u16String, 'u\0v');
+  assert.strictEqual(overloadObj.u16String.length, 3);
+  assert.strictEqual(overloadObj.loneSurrogate, loneSurrogate);
+  assert.strictEqual(overloadObj.loneSurrogate.charCodeAt(0), 0xD800);
+  assert.strictEqual(overloadObj.fromPropLValue, markerObj);
+  assert.strictEqual(overloadObj.directObj.lone, loneSurrogate);
+  assert.strictEqual(overloadObj.directObj.lone.charCodeAt(0), 0xD800);
+  assert.strictEqual(overloadObj.directObj.fromProp, markerObj);
   assert.strictEqual(overloadObj[0], 'zeroIndex');
+  assert.strictEqual(overloadObj[42], 'nonzeroIntIndex');
+  assert.strictEqual(overloadObj.volatileBool, true);
+
+  for (const mode of ['cstr', 'cppstr', 'index']) {
+    const sentinel = new Error(`setter boom: ${mode}`);
+    const throwingTarget = {};
+    const propKey = mode === 'index' ? 0 : 'target';
+    Object.defineProperty(throwingTarget, propKey, {
+      get () {
+        return undefined;
+      },
+      set () {
+        throw sentinel;
+      }
+    });
+    assert.throws(
+      () => binding.objectreference.setOnTarget(throwingTarget, mode),
+      (err) => err === sentinel
+    );
+
+    const writableTarget = {};
+    assert.strictEqual(
+      binding.objectreference.setOnTarget(writableTarget, mode),
+      true
+    );
+    assert.strictEqual(writableTarget[propKey], 'val');
+  }
 
   function testCastedEqual (testToCompare) {
     const compareTest = ['hello', 'world', '!'];

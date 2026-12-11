@@ -81,10 +81,11 @@ Returns the newly created reference.
 
 ### Set
 ```cpp
-bool Napi::ObjectReference::Set(___ key, ___ value) const;
+template <typename ValueType>
+bool Napi::ObjectReference::Set(___ key, const ValueType& value) const;
 ```
 
-* `[in] key`: The name for the property being assigned.
+* `[in] key`: The name or index for the property being assigned.
 
 * `[in] value`: The value being assigned to the property.
 
@@ -93,13 +94,7 @@ The `key` can be any of the following types:
 - `const std::string&`
 - `uint32_t`
 
-The `value` can be any of the following types:
-- `napi_value`
-- `Napi::Value`
-- `const char*`
-- `const std::string&`
-- `bool`
-- `double`
+The `value` can be of any type that is accepted by [`Napi::Value::From`](value.md#from).
 
 ### Get
 

@@ -19,13 +19,7 @@ ObjectReference casted_reference;
 // Set keys can be one of:
 // const char*, const std::string&, and uint32_t
 
-// Set values can be one of:
-// Napi::Value
-// napi_value (req static_cast)
-// const char* (c style string)
-// const std::string& (c++ style string)
-// bool
-// double
+// Set values can be any type accepted by Value::From.
 
 enum VAL_TYPES { JS = 0, C_STR, CPP_STR, BOOL, INT, DOUBLE, JS_CAST };
 
@@ -54,19 +48,67 @@ Value SetStringOverloads(const Napi::CallbackInfo& info) {
 
   const char* cstrPtr = "ready";
   char mutableBuf[] = "mutable";
+  volatile bool volatileFlag = true;
   std::string embeddedNullVal("a\0b", 3);
+  std::u16string u16EmbeddedNullVal(u"u\0v", 3);
+  Napi::String loneSurrogate = info[0].As<Napi::String>();
 
-  bool ok = MaybeUnwrapOr(ref.Set(std::string("cppKeyLiteral"), "1"), false);
+  Napi::Object propSource = Object::New(env);
+  propSource["src"] = info[1];
+
+  Napi::Object directObj = Object::New(env);
+  bool ok = MaybeUnwrapOr(directObj.Set("lone", loneSurrogate), false);
+  ok = ok && MaybeUnwrapOr(directObj.Set("fromProp", propSource["src"]), false);
+
+  ok = ok && MaybeUnwrapOr(ref.Set(std::string("cppKeyLiteral"), "1"), false);
   ok = ok && MaybeUnwrapOr(ref.Set(std::string("cppKeyCStr"), cstrPtr), false);
   ok = ok && MaybeUnwrapOr(
                  ref.Set(std::string("cppKeyMutableCStr"), mutableBuf), false);
   ok = ok && MaybeUnwrapOr(ref.Set("cKeyCppVal", embeddedNullVal), false);
-  ok = ok && MaybeUnwrapOr(ref.Set(0, std::string("zeroIndex")), false);
+  ok = ok && MaybeUnwrapOr(ref.Set(std::string("u16Literal"), u"wide"), false);
+  ok = ok && MaybeUnwrapOr(ref.Set("u16String", u16EmbeddedNullVal), false);
+  ok = ok && MaybeUnwrapOr(ref.Set("loneSurrogate", loneSurrogate), false);
+  ok = ok && MaybeUnwrapOr(ref.Set("fromPropLValue", propSource["src"]), false);
+  ok = ok && MaybeUnwrapOr(ref.Set("directObj", directObj), false);
+  ok = ok &&
+       MaybeUnwrapOr(ref.Set(uint32_t{0}, std::string("zeroIndex")), false);
+  ok = ok && MaybeUnwrapOr(ref.Set(42, "nonzeroIntIndex"), false);
+  ok = ok && MaybeUnwrapOr(ref.Set("volatileBool", volatileFlag), false);
   if (!ok) {
     return Boolean::New(env, false);
   }
 
   return ref.Value();
+}
+
+Value SetOnTarget(const Napi::CallbackInfo& info) {
+  Env env = info.Env();
+  Napi::ObjectReference ref = Persistent(info[0].As<Object>());
+  std::string mode = info[1].As<Napi::String>();
+
+  MaybeOrValue<bool> res =
+      mode == "cstr" ? ref.Set("target", "val")
+                     : (mode == "cppstr" ? ref.Set(std::string("target"), "val")
+                                         : ref.Set(uint32_t{0}, "val"));
+#if defined(NODE_ADDON_API_ENABLE_MAYBE)
+  if (env.IsExceptionPending()) {
+    if (!res.IsNothing()) {
+      env.GetAndClearPendingException();
+      return String::New(env, "expected Nothing on pending exception");
+    }
+    return Value();
+  }
+  return Boolean::New(env, res.Unwrap());
+#else
+  if (env.IsExceptionPending()) {
+    if (res) {
+      env.GetAndClearPendingException();
+      return String::New(env, "expected false on pending exception");
+    }
+    return Value();
+  }
+  return Boolean::New(env, res);
+#endif
 }
 
 void MoveOperatorsTest(const Napi::CallbackInfo& info) {
@@ -130,6 +172,10 @@ void SetObjectWithCStringKey(Napi::ObjectReference& obj,
       obj.Set(c_key.c_str(), val.As<Napi::Boolean>().Value());
       break;
 
+    case INT:
+      obj.Set(c_key.c_str(), val.As<Napi::Number>().Int32Value());
+      break;
+
     case DOUBLE:
       obj.Set(c_key.c_str(), val.As<Napi::Number>().DoubleValue());
       break;
@@ -166,6 +212,10 @@ void SetObjectWithCppStringKey(Napi::ObjectReference& obj,
       obj.Set(c_key, val.As<Napi::Boolean>().Value());
       break;
 
+    case INT:
+      obj.Set(c_key, val.As<Napi::Number>().Int32Value());
+      break;
+
     case DOUBLE:
       obj.Set(c_key, val.As<Napi::Number>().DoubleValue());
       break;
@@ -200,6 +250,10 @@ void SetObjectWithIntKey(Napi::ObjectReference& obj,
 
     case BOOL:
       obj.Set(c_key, val.As<Napi::Boolean>().Value());
+      break;
+
+    case INT:
+      obj.Set(c_key, val.As<Napi::Number>().Int32Value());
       break;
 
     case DOUBLE:
@@ -467,6 +521,7 @@ Object InitObjectReference(Env env) {
   exports["moveOpTest"] = Function::New(env, MoveOperatorsTest);
   exports["setWithTempString"] = Function::New(env, SetWithTempString);
   exports["setStringOverloads"] = Function::New(env, SetStringOverloads);
+  exports["setOnTarget"] = Function::New(env, SetOnTarget);
 
   return exports;
 }
