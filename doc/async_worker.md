@@ -106,9 +106,7 @@ virtual void Napi::AsyncWorker::Execute() = 0;
 > [!NOTE]
 > `OnOK` and `OnError` run inside the async work's completion callback. Node-API
 > sets up the async context for that callback, so invoking `Callback().Call()`
-> there is sufficient and `MakeCallback` is not needed. Any `process.nextTick`
-> callbacks or Promise reactions scheduled during the callback run before
-> control returns to C++. See [`napi_make_callback`](https://nodejs.org/api/n-api.html#napi_make_callback).
+> there is sufficient and `MakeCallback` is not needed. Any `process.nextTick` callbacks or Promise reactions scheduled in `OnOK` or `OnError` run after the method returns, before Node.js handles the next event loop task.
 
 ### OnOK
 
