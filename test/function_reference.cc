@@ -178,6 +178,46 @@ Value Construct(const CallbackInfo& info) {
 
   return scope.Escape(MaybeUnwrapOr(ref.New({}), Object()));
 }
+
+#ifndef NODE_ADDON_API_CPP_EXCEPTIONS
+bool FailedWithEmptyResult(Env env, const MaybeOrValue<Value>& result) {
+  if (!env.IsExceptionPending()) return false;
+  env.GetAndClearPendingException();
+#ifdef NODE_ADDON_API_ENABLE_MAYBE
+  return result.IsNothing();
+#else
+  return result.IsEmpty();
+#endif
+}
+
+// Each entry is true if that overload returned an empty value when the
+// referenced function threw.
+Value FailedCallResults(const CallbackInfo& info) {
+  Env env = info.Env();
+  FunctionReference ref = Persistent(info[0].As<Function>());
+  Object recv = Object::New(env);
+  std::vector<napi_value> args;
+
+  Object results = Object::New(env);
+  results["operator()"] = FailedWithEmptyResult(env, ref({}));
+  results["Call(list)"] =
+      FailedWithEmptyResult(env, ref.Call(std::initializer_list<napi_value>{}));
+  results["Call(vector)"] = FailedWithEmptyResult(env, ref.Call(args));
+  results["Call(recv, list)"] = FailedWithEmptyResult(
+      env, ref.Call(recv, std::initializer_list<napi_value>{}));
+  results["Call(recv, vector)"] =
+      FailedWithEmptyResult(env, ref.Call(recv, args));
+  results["Call(recv, argc, argv)"] =
+      FailedWithEmptyResult(env, ref.Call(recv, 0, nullptr));
+  results["MakeCallback(recv, list)"] = FailedWithEmptyResult(
+      env, ref.MakeCallback(recv, std::initializer_list<napi_value>{}));
+  results["MakeCallback(recv, vector)"] =
+      FailedWithEmptyResult(env, ref.MakeCallback(recv, args));
+  results["MakeCallback(recv, argc, argv)"] =
+      FailedWithEmptyResult(env, ref.MakeCallback(recv, 0, nullptr));
+  return results;
+}
+#endif  // NODE_ADDON_API_CPP_EXCEPTIONS
 }  // namespace
 
 Object InitFunctionReference(Env env) {
@@ -200,6 +240,9 @@ Object InitFunctionReference(Env env) {
   exports["AsyncCallWithArgv"] = Function::New(env, MakeAsyncCallbackWithArgv);
   exports["call"] = Function::New(env, Call);
   exports["construct"] = Function::New(env, Construct);
+#ifndef NODE_ADDON_API_CPP_EXCEPTIONS
+  exports["failedCallResults"] = Function::New(env, FailedCallResults);
+#endif
 
   return exports;
 }
