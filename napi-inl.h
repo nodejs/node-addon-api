@@ -3507,13 +3507,19 @@ inline Error::Error(Error&& other) : ObjectReference(std::move(other)) {}
 
 inline Error& Error::operator=(Error&& other) {
   static_cast<Reference<Object>*>(this)->operator=(std::move(other));
+  _message.clear();
   return *this;
 }
 
 inline Error::Error(const Error& other) : ObjectReference(other) {}
 
 inline Error& Error::operator=(const Error& other) {
+  if (this == &other) {
+    return *this;
+  }
+
   Reset();
+  _message.clear();
 
   _env = other.Env();
   HandleScope scope(_env);
