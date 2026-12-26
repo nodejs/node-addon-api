@@ -76,6 +76,15 @@ function test (binding) {
   assert.strictEqual(overloadObj[42], 'nonzeroIntIndex');
   assert.strictEqual(overloadObj.volatileBool, true);
 
+  // Only exported when C++ exceptions are disabled.
+  if (binding.objectreference.failedGetResults) {
+    const throwingGetter = { get () { throw new Error('getter boom'); } };
+    const target = Object.defineProperties({}, { target: throwingGetter, 0: throwingGetter });
+    assert.deepStrictEqual(
+      { ...binding.objectreference.failedGetResults(target) },
+      { cstr: true, cppstr: true, index: true });
+  }
+
   for (const mode of ['cstr', 'cppstr', 'index']) {
     const sentinel = new Error(`setter boom: ${mode}`);
     const throwingTarget = {};

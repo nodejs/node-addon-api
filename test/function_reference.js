@@ -151,6 +151,15 @@ async function test (binding) {
     binding.construct(classMayThrow);
   }, /foobar/);
 
+  // Only exported when C++ exceptions are disabled.
+  if (binding.failedCallResults) {
+    const results = Object.entries(binding.failedCallResults(functionMayThrow));
+    assert.strictEqual(results.length, 9);
+    for (const [overload, isEmpty] of results) {
+      assert.strictEqual(isEmpty, true, `${overload} result is not empty`);
+    }
+  }
+
   canConstructRefFromExistingRef(binding);
   canCallFunctionWithDifferentOverloads(binding);
   await canCallAsyncFunctionWithDifferentOverloads(binding);

@@ -3507,13 +3507,19 @@ inline Error::Error(Error&& other) : ObjectReference(std::move(other)) {}
 
 inline Error& Error::operator=(Error&& other) {
   static_cast<Reference<Object>*>(this)->operator=(std::move(other));
+  _message.clear();
   return *this;
 }
 
 inline Error::Error(const Error& other) : ObjectReference(other) {}
 
 inline Error& Error::operator=(const Error& other) {
+  if (this == &other) {
+    return *this;
+  }
+
   Reset();
+  _message.clear();
 
   _env = other.Env();
   HandleScope scope(_env);
@@ -3909,7 +3915,7 @@ inline MaybeOrValue<Napi::Value> ObjectReference::Get(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -3926,7 +3932,7 @@ inline MaybeOrValue<Napi::Value> ObjectReference::Get(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -3956,7 +3962,7 @@ inline MaybeOrValue<Napi::Value> ObjectReference::Get(uint32_t index) const {
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4007,7 +4013,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::operator()(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4024,7 +4030,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::Call(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4041,7 +4047,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::Call(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4058,7 +4064,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::Call(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4075,7 +4081,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::Call(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4092,7 +4098,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::Call(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4112,7 +4118,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::MakeCallback(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4131,7 +4137,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::MakeCallback(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif
@@ -4152,7 +4158,7 @@ inline MaybeOrValue<Napi::Value> FunctionReference::MakeCallback(
   return result;
 #else
   if (scope.Env().IsExceptionPending()) {
-    return Value();
+    return Napi::Value();
   }
   return scope.Escape(result);
 #endif

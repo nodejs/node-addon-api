@@ -111,6 +111,32 @@ Value SetOnTarget(const Napi::CallbackInfo& info) {
 #endif
 }
 
+#ifndef NODE_ADDON_API_CPP_EXCEPTIONS
+bool FailedWithEmptyResult(Env env, const MaybeOrValue<Value>& result) {
+  if (!env.IsExceptionPending()) return false;
+  env.GetAndClearPendingException();
+#ifdef NODE_ADDON_API_ENABLE_MAYBE
+  return result.IsNothing();
+#else
+  return result.IsEmpty();
+#endif
+}
+
+// Each entry is true if that overload returned an empty value when the getter
+// threw.
+Value FailedGetResults(const CallbackInfo& info) {
+  Env env = info.Env();
+  ObjectReference ref = Persistent(info[0].As<Object>());
+
+  Object results = Object::New(env);
+  results["cstr"] = FailedWithEmptyResult(env, ref.Get("target"));
+  results["cppstr"] =
+      FailedWithEmptyResult(env, ref.Get(std::string("target")));
+  results["index"] = FailedWithEmptyResult(env, ref.Get(uint32_t{0}));
+  return results;
+}
+#endif  // NODE_ADDON_API_CPP_EXCEPTIONS
+
 void MoveOperatorsTest(const Napi::CallbackInfo& info) {
   Napi::ObjectReference existingRef;
   Napi::ObjectReference existingRef2;
@@ -522,6 +548,9 @@ Object InitObjectReference(Env env) {
   exports["setWithTempString"] = Function::New(env, SetWithTempString);
   exports["setStringOverloads"] = Function::New(env, SetStringOverloads);
   exports["setOnTarget"] = Function::New(env, SetOnTarget);
+#ifndef NODE_ADDON_API_CPP_EXCEPTIONS
+  exports["failedGetResults"] = Function::New(env, FailedGetResults);
+#endif
 
   return exports;
 }

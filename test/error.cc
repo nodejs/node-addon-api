@@ -85,6 +85,17 @@ void TestErrorCopySemantics(const Napi::CallbackInfo& info) {
 
   existingErr = newError;
   assert(existingErr.Message() == "errorCopyCtor");
+
+  // Message() caches its result, so assignment must drop the old message.
+  existingErr = Napi::Error::New(info.Env(), "beforeCopyAssign");
+  assert(existingErr.Message() == "beforeCopyAssign");
+  existingErr = newError;
+  assert(existingErr.Message() == "errorCopyCtor");
+
+  const Napi::Error& sameErr = existingErr;
+  existingErr = sameErr;
+  assert(!existingErr.IsEmpty());
+  assert(existingErr.Message() == "errorCopyCtor");
 }
 
 void TestErrorMoveSemantics(const Napi::CallbackInfo& info) {
@@ -97,6 +108,10 @@ void TestErrorMoveSemantics(const Napi::CallbackInfo& info) {
   Napi::Error existingErr = std::move(newError);
 
   assert(existingErr.Message() == "errorMoveAssign");
+
+  // Message() caches its result, so assignment must drop the old message.
+  existingErr = Napi::Error::New(info.Env(), "errorMoveReassign");
+  assert(existingErr.Message() == "errorMoveReassign");
 }
 
 #ifdef NAPI_CPP_EXCEPTIONS
